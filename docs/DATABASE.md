@@ -266,7 +266,7 @@ Immutable append-only security audit trail for administrative, policy, and key a
 
 1. **Retention Job:** A scheduled BullMQ repeatable job runs daily to:
    - Delete `traffic_events` older than `website.retentionDays` (`occurredAt < now() - retentionDays`).
-   - Nullify `ipEncrypted` on archived/resolved records beyond raw-IP retention thresholds while preserving anonymized statistics (`ipHash`) if needed.
+   - Nullify `ipEncrypted` on resolved/aged `traffic_events` and inactive/expired `ip_policies` beyond raw-IP retention thresholds while preserving anonymized statistics (`ipHash`) and keeping `ipEncrypted` intact for active enforcement policies.
    - Mark expired temporary `ip_policies` (`expiresAt <= now()`) as `isActive = false` and bump `website.policyVersion`.
 2. **Data Deletion:** Deleting a website cascades via PostgreSQL `ON DELETE CASCADE` to all keys, events, threats, rules, policies, investigations, and audit logs for that site.
 3. **Prisma Location:** `prisma/schema.prisma` resides at the repository root (per Master Spec §15), with `apps/api` configured via root `package.json` `"prisma": { "schema": "prisma/schema.prisma" }` and generated client accessible cleanly across `apps/api`.

@@ -36,7 +36,8 @@ IP_HASH_PEPPER="replace-with-64-char-random-hex"
 INTERNAL_ML_SECRET="replace-with-32-char-random-hex"
 
 # --- Frontend ---
-NEXT_PUBLIC_API_URL="http://localhost:4000"
+INTERNAL_API_URL="http://localhost:4000"
+NEXT_PUBLIC_API_URL="/api/v1"
 NEXT_PUBLIC_WS_URL="http://localhost:4000"
 
 # --- ML Service ---

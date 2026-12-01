@@ -33,12 +33,12 @@
 
 ---
 
-## ADR-004: HTTP-Only Signed Cookie Sessions + Origin CSRF Defense
+## ADR-004: HTTP-Only Cookie Sessions + Next.js Proxy & Scoped WS Token
 - **Date:** 2026-12-01
 - **Status:** Accepted
-- **Context:** Dashboard auth needs secure session handling across Next.js (`apps/web`), Fastify REST (`apps/api`), and Socket.IO without exposing tokens in `localStorage` (XSS risk).
-- **Decision:** `apps/api` sets an `HttpOnly`, `SameSite=Lax`, `Secure` (prod) JWT cookie (`cg_session`). Both REST endpoints and the Socket.IO handshake authenticate this cookie, paired with `Origin`/`Referer` validation on state-changing requests.
-- **Consequences:** Immune to `localStorage` token exfiltration; requires CORS `credentials: true` with explicit allowed frontend origin.
+- **Context:** Dashboard auth needs secure session handling across Next.js (`apps/web`), Fastify REST (`apps/api`), and Socket.IO without exposing tokens in `localStorage` (XSS risk), while remaining compatible with cross-domain free-tier hosting (e.g., `vercel.app` + `onrender.com`) where `SameSite=Lax` cookies are blocked cross-site.
+- **Decision:** `apps/api` sets an `HttpOnly`, `SameSite=Lax`, `Secure` (prod) JWT cookie (`cg_session`), paired with `Origin`/`Referer` validation on state-changing requests. `apps/web` proxies `/api/v1/*` via Next.js rewrites so REST cookies remain first-party, and Socket.IO uses either `cg_session` (same-origin) or a short-lived (60s) handshake token minted at `POST /api/v1/auth/ws-token`.
+- **Consequences:** Immune to `localStorage` token exfiltration and third-party cookie blocking across Vercel + Render/Fly.io deployments.
 
 ---
 

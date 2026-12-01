@@ -47,7 +47,7 @@ Follow Section 15 of `docs/PROJECT_MASTER_SPECIFICATION.md`. Create files progre
 2. **SDK Fail-Open & Non-Blocking:** The SDK must **never** block customer requests waiting on remote API calls, ML inference, or Gemini. Event shipping is batched and asynchronous; policy enforcement uses a local cached policy snapshot.
 3. **Synchronous AI Prohibition:** Google Gemini must **never** be in the synchronous HTTP request path or autonomously block traffic. Detection and enforcement must function 100% independently when `GEMINI_API_KEY` is absent or unavailable.
 4. **Data Minimization:** Never collect passwords, cookies, `Authorization` headers, CSRF tokens, or full HTTP request bodies.
-5. **IP Privacy:** Use keyed pseudonymous IP identifiers (`ipHash`) for analytics and long-term correlation. Bound raw IP retention (`ipAddressEncrypted` / masked display) by website retention settings and never trust `X-Forwarded-For` unless `trustedProxies` is explicitly configured.
+5. **IP Privacy:** Use keyed pseudonymous IP identifiers (`ipHash`) for analytics and long-term correlation. Bound raw IP retention (`ipEncrypted` / `ipMasked` display) by website retention settings and never trust `X-Forwarded-For` unless `trustedProxies` is explicitly configured.
 6. **API Key & Request Signing Security:** Never store plaintext API keys. Store a lookup prefix + one-way hash for key verification, encrypt signing secrets at rest (AES-256-GCM) for HMAC verification, and enforce timestamp + Redis nonce replay protection on ingestion.
 7. **AI Agent Guardrails:**
    - Read-only investigation by default; policy mutations require explicit human approval via standard authenticated API endpoints.

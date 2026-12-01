@@ -23,13 +23,14 @@
   }
   ```
 - **Pagination Standard:** `?page=1&limit=25` (bounded `limit <= 100`) returning `{ items, pagination: { page, limit, total, totalPages } }`.
-- **Tenant Isolation Rule:** Every `/websites/:websiteId/...` route runs a shared Fastify `preHandler` guard verifying `website.userId === request.user.id` and returning `404` (not `403`, to avoid resource ID probing) if absent or unowned.
+- **Tenant Isolation Rule:** Every `/websites/:websiteId/...` route runs a shared Fastify `preHandler` guard verifying `website.userId === request.user.id` and returning `404` (not `403`, to avoid resource ID probing) if absent or unowned. Every child-resource query/mutation (`threatId`, `keyId`, `policyId`, `ruleId`, `investigationId`) must also scope by `websiteId` (`where: { id, websiteId }`) so IDs from another tenant's website can never be referenced.
 
 ---
 
 ## 2. Authentication & Session Strategy
 
 - **Dashboard Users:** Email + password login (`POST /api/v1/auth/login`) issues an **HTTP-only, Secure, SameSite=Lax** signed JWT session cookie (`cg_session`), eliminating `localStorage` token theft risk.
+- **Cross-Origin Free-Tier Hosting:** When `apps/web` (e.g., Vercel) and `apps/api` (e.g., Render/Fly.io) sit on different domains, `SameSite=Lax` cookies are not sent cross-site. Therefore, `apps/web` proxies `/api/v1/*` REST calls via Next.js `rewrites` (making session cookies first-party/same-origin), and Socket.IO authenticates via a short-lived signed single-purpose token fetched from `POST /api/v1/auth/ws-token` over the proxied REST channel.
 - **CSRF Protection:** State-changing cookie-authenticated requests validate `Origin`/`Referer` headers and require `Content-Type: application/json` (or custom header `X-Requested-With`), blocking cross-site form submissions.
 - **Rate Limiting:** Auth endpoints (`/auth/login`, `/auth/register`) enforce strict per-IP/per-email Redis rate limits via `@fastify/rate-limit`.
 
@@ -49,6 +50,7 @@
 | `POST` | `/api/v1/auth/login` | Public | Verify credentials + set session cookie |
 | `POST` | `/api/v1/auth/logout` | Session | Clear session cookie + audit log |
 | `GET` | `/api/v1/auth/me` | Session | Return current user profile & preferences |
+| `POST` | `/api/v1/auth/ws-token` | Session | Issue short-lived (60s) Socket.IO handshake JWT |
 | `PATCH` | `/api/v1/settings/profile` | Session | Update name, notifications, default retention |
 | `PATCH` | `/api/v1/settings/password` | Session | Change password (requires current password) |
 
@@ -68,8 +70,8 @@
 ### 3.4 SDK Ingestion & Policy Sync (Machine-to-Machine)
 | Method | Path | Auth | Description |
 |---|---|---|---|
-| `POST` | `/api/v1/ingest/events` | API Key + HMAC | Ingest batched request metadata (`max 100 events/batch`) -> `202 Accepted` |
-| `GET` | `/api/v1/sdk/policies` | API Key + HMAC | Fetch active website `mode`, rate-limit config, and active IP policies (`ETag` supported) |
+| `POST` | `/api/v1/ingest/events` | API Key + HMAC | Ingest batched request metadata (`max 100 events/batch`); backend immediately converts `clientIp` -> `ipHash`/`ipMasked`/`ipEncrypted` and discards plaintext IP -> `202 Accepted` |
+| `GET` | `/api/v1/sdk/policies` | API Key + HMAC | Fetch active website `mode`, rate-limit config, and server-decrypted active IP policies (`ETag` supported) |
 
 **Required SDK Auth Headers:**
 - `X-CG-Key-Prefix`: Public key prefix (e.g. `cg_live_8f3a1c`)
@@ -122,7 +124,7 @@ Called strictly by `apps/api` BullMQ workers over private network with `X-Intern
 
 ## 5. Socket.IO Real-Time Protocol
 
-- **Handshake Auth:** Browser sends session cookie (`withCredentials: true`). Fastify/Socket.IO middleware verifies `cg_session` JWT on `io.use(...)`; unauthenticated sockets are rejected before connection.
+- **Handshake Auth:** Browser authenticates via either the `cg_session` cookie (same-origin/localhost) or a short-lived `auth.token` obtained from `POST /api/v1/auth/ws-token` (cross-origin free-tier hosting). Fastify/Socket.IO middleware verifies the JWT on `io.use(...)`; unauthenticated sockets are rejected before connection.
 - **Room Subscription:** Client emits `website:subscribe` with `{ websiteId }`. Server queries PostgreSQL to confirm `website.userId === socket.user.id`; only then executes `socket.join("website:" + websiteId)`.
 - **Server-to-Client Events:**
   - `traffic:batch` — Newly processed traffic event summaries (`<= 20` latest items per emit to avoid UI thrash)

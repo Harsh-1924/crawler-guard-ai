@@ -65,6 +65,7 @@ packages/sdk/
 
 - **IP Extraction:** Never blindly accept `X-Forwarded-For` or `X-Real-IP` because attackers trivially spoof those headers. Only traverse `X-Forwarded-For` when the SDK is initialized with `trustedProxies: [...]` (or synced from website settings) and the direct socket IP is in that trusted list.
 - **Path Normalization:** Strip query string values by default (`collectQueryKeysOnly` or strip `?token=...`) so password-reset tokens or session IDs in URLs never leak into `traffic_events`.
+- **IP Handling Boundary:** The SDK sends resolved `clientIp` inside the TLS + HMAC-signed ingest batch; `apps/api` immediately converts it into keyed `ipHash` + `ipMasked` (and bounded `ipEncrypted` where configured) without ever storing or logging plaintext `clientIp`.
 - **Header Allowlist:** Only inspect presence/shape of benign headers (`Accept-Language`, `Referer` host presence, `Accept`, `User-Agent`). Explicitly ignore `Cookie`, `Authorization`, `X-Api-Key`, `Proxy-Authorization`.
 
 ---
@@ -108,5 +109,5 @@ await fastify.register(crawlerGuardFastify, { client: guard });
 
 ## 6. Policy Sync & Key Rotation Strategy
 
-- **Policy Sync:** `PolicyCache` polls `GET /api/v1/sdk/policies` every `30s` with `If-None-Match: "<policyVersion>"`. On `304 Not Modified`, zero payload is transferred.
+- **Policy Sync:** `PolicyCache` polls `GET /api/v1/sdk/policies` every `30s` with `If-None-Match: "<policyVersion>"`. On `304 Not Modified`, zero payload is transferred. The backend decrypts active `ip_policies` (`ipEncrypted`) server-side for the authenticated website's SDK so local exact-IP/CIDR matching works without distributing `APP_ENCRYPTION_KEY` or `IP_HASH_PEPPER`.
 - **Zero-Downtime Key Rotation:** When a user rotates an API key in the dashboard, the old key transitions to `ROTATING` with a configurable grace period (e.g., 24 hours). Both old and new keys are accepted during rotation until the customer deploys the new key and revokes/expires the old one.

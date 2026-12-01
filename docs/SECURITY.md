@@ -24,7 +24,7 @@ As a cybersecurity SaaS handling multi-tenant traffic telemetry and enforcement 
 ## 3. Tenant Isolation Matrix
 
 Every data access layer enforces ownership on the server:
-- **REST API:** Shared `requireWebsiteOwnership` preHandler verifies `prisma.website.findFirst({ where: { id: websiteId, userId: req.user.id } })`.
+- **REST API:** Shared `requireWebsiteOwnership` preHandler verifies `prisma.website.findFirst({ where: { id: websiteId, userId: req.user.id } })`. All child-entity queries and mutations (`threatId`, `keyId`, `policyId`, `ruleId`, `investigationId`, `sourceThreatId`) must additionally filter by `websiteId` so cross-tenant resource ID references are impossible.
 - **Socket.IO:** Connection handshake authenticates `cg_session`; room join `website:subscribe` re-verifies ownership in PostgreSQL before joining `website:<websiteId>`.
 - **BullMQ Workers:** Payloads carry verified `websiteId` stamped at authenticated ingestion; queries always include `where: { websiteId }`.
 - **AI Agent Tools:** `websiteId` and `userId` are injected from the authenticated HTTP session into the tool execution closure—the LLM can **never** supply or override `websiteId` or `userId`.
